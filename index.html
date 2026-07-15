@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>NOVA AI</title>
+
+<style>
+
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+}
+
+body{
+
+font-family:'Cairo',sans-serif;
+
+height:100vh;
+
+display:flex;
+
+justify-content:center;
+
+align-items:center;
+
+background:
+radial-gradient(circle at top,#253b70,#05070d);
+
+color:#fff;
+
+overflow:hidden;
+
+}
+
+.app{
+
+width:95%;
+
+max-width:500px;
+
+height:95vh;
+
+display:flex;
+
+flex-direction:column;
+
+background:rgba(255,255,255,.08);
+
+backdrop-filter:blur(15px);
+
+border-radius:28px;
+
+overflow:hidden;
+
+border:1px solid rgba(255,255,255,.15);
+
+box-shadow:0 0 40px rgba(0,0,0,.5);
+
+}
+
+header{
+
+padding:20px;
+
+text-align:center;
+
+font-size:28px;
+
+font-weight:bold;
+
+background:rgba(0,0,0,.15);
+
+border-bottom:1px solid rgba(255,255,255,.08);
+
+}
+
+header span{
+
+color:#00eaff;
+
+}
+
+.chat{
+
+flex:1;
+
+padding:15px;
+
+overflow-y:auto;
+
+scroll-behavior:smooth;
+
+}
+
+.chat::-webkit-scrollbar{
+
+width:6px;
+
+}
+
+.chat::-webkit-scrollbar-thumb{
+
+background:#00eaff;
+
+border-radius:20px;
+
+}
+
+.msg{
+
+padding:12px 16px;
+
+margin:10px 0;
+
+max-width:85%;
+
+border-radius:18px;
+
+line-height:1.7;
+
+word-wrap:break-word;
+
+animation:show .25s ease;
+
+}
+
+.user{
+
+margin-right:auto;
+
+background:#0066ff;
+
+border-bottom-right-radius:5px;
+
+}
+
+.ai{
+
+margin-left:auto;
+
+background:#1c263d;
+
+border-bottom-left-radius:5px;
+
+}
+
+@keyframes show{
+
+from{
+
+opacity:0;
+
+transform:translateY(15px);
+
+}
+
+to{
+
+opacity:1;
+
+transform:translateY(0);
+
+}
+
+}
+
+.bottom{
+
+display:flex;
+
+gap:10px;
+
+padding:15px;
+
+background:rgba(0,0,0,.15);
+
+border-top:1px solid rgba(255,255,255,.08);
+
+}
+
+input{
+
+flex:1;
+
+border:none;
+
+outline:none;
+
+padding:13px 15px;
+
+border-radius:30px;
+
+background:#111827;
+
+color:#fff;
+
+font-size:15px;
+
+font-family:inherit;
+
+}
+
+input::placeholder{
+
+color:#aaa;
+
+}
+
+button{
+
+width:52px;
+
+height:52px;
+
+border:none;
+
+border-radius:50%;
+
+cursor:pointer;
+
+font-size:22px;
+
+background:#00eaff;
+
+color:#000;
+
+transition:.2s;
+
+}
+
+button:hover{
+
+transform:scale(1.08);
+
+}
+
+button:active{
+
+transform:scale(.95);
+
+}
+#imageResult img{
+
+width:100%;
+
+border-radius:20px;
+
+margin-top:10px;
+
+box-shadow:0 0 20px #0005;
+
+}
+
+</style>
+
+</head>
+<body>
+
+<div class="app">
+
+<header>
+🤖 <span>NOVA</span> AI
+</header>
+
+<div class="chat" id="chat">
+    
+<div id="imageResult"></div>
+
+<div class="msg ai">
+مرحبًا 👋 أنا <b>NOVA AI</b>، مساعدك الذكي. كيف يمكنني مساعدتك اليوم؟
+</div>
+
+</div>
+
+<div class="bottom">
+
+<input
+id="input"
+type="text"
+placeholder="اكتب سؤالك..."
+autocomplete="off"
+onkeydown="if(event.key==='Enter'){send();}"
+>
+
+<button onclick="send()" title="إرسال">
+➤
+</button>
+
+<button onclick="voice()" title="إملاء صوتي">
+🎤
+</button>
+
+<button onclick="createImage()" title="إنشاء صورة">
+🎨
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+const GROQ_KEY ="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";
+
+const HF_TOKEN = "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";
+
+const chat = document.getElementById("chat");
+const input = document.getElementById("input");
+
+function addMessage(text,type){
+
+const div=document.createElement("div");
+
+div.className="msg "+type;
+
+div.innerText=text;
+
+chat.appendChild(div);
+
+chat.scrollTop=chat.scrollHeight;
+
+}
+async function send(){
+
+let text=input.value.trim();
+
+if(!text) return;
+
+addMessage(text,"user");
+
+input.value="";
+
+
+let loading=document.createElement("div");
+
+loading.className="msg ai";
+
+loading.innerText="جاري التفكير...";
+
+chat.appendChild(loading);
+
+chat.scrollTop=chat.scrollHeight;
+
+
+try{
+
+let response=await fetch(
+"https://api.groq.com/openai/v1/chat/completions",
+{
+
+method:"POST",
+
+headers:{
+
+"Content-Type":"application/json",
+
+"Authorization":"Bearer "+GROQ_KEY
+
+},
+
+body:JSON.stringify({
+
+model:"llama-3.1-8b-instant",
+
+messages:[
+
+{
+role:"system",
+content:"أنت NOVA مساعد ذكاء اصطناعي ذكي، تتحدث بالعربية وتساعد المستخدم."
+},
+
+{
+role:"user",
+content:text
+}
+
+]
+
+})
+
+});
+
+let data=await response.json();
+
+loading.remove();
+
+if(data.error){
+
+addMessage("خطأ: "+data.error.message,"ai");
+
+return;
+
+}
+
+if(!data.choices){
+
+addMessage("لم يتم استلام رد من الخادم.","ai");
+
+return;
+
+}
+
+let reply=data.choices[0].message.content;
+
+addMessage(reply,"ai");
+
+speech(reply);
+
+localStorage.setItem("novaChat",chat.innerHTML);
+
+}
+
+catch(error){
+
+loading.remove();
+
+addMessage("حدث خطأ في الاتصال.","ai");
+
+console.error(error);
+
+}
+
+}
+
+
+
+function speech(text){
+
+if(!("speechSynthesis" in window)) return;
+
+speechSynthesis.cancel();
+
+let voice=new SpeechSynthesisUtterance(text);
+
+voice.lang="ar-SA";
+
+voice.rate=1;
+
+voice.pitch=1;
+
+speechSynthesis.speak(voice);
+
+}
+
+
+
+function voice(){
+
+let Recognition=
+
+window.SpeechRecognition||
+
+window.webkitSpeechRecognition;
+
+if(!Recognition){
+
+alert("المتصفح لا يدعم التعرف على الصوت.");
+
+return;
+
+}
+
+let rec=new Recognition();
+
+rec.lang="ar-SA";
+
+rec.interimResults=false;
+
+rec.maxAlternatives=1;
+
+rec.onresult=function(e){
+
+input.value=e.results[0][0].transcript;
+
+send();
+
+};
+
+rec.onerror=function(){
+
+alert("حدث خطأ أثناء استخدام الميكروفون.");
+
+};
+
+rec.start();
+
+}
+
+
+
+window.onload=function(){
+
+let saved=localStorage.getItem("novaChat");
+
+if(saved){
+
+chat.innerHTML=saved;
+
+}
+
+};
+async function createImage(){
+
+let prompt = input.value.trim();
+
+if(!prompt) return;
+
+input.value="";
+
+addMessage("🎨 جاري إنشاء الصورة...","ai");
+
+
+try{
+
+let response = await fetch(
+"https://api-inference.huggingface.co/models/stabilityai/stable-diffusion-xl-base-1.0",
+{
+
+method:"POST",
+
+headers:{
+
+"Authorization":"Bearer "+HF_TOKEN,
+
+"Content-Type":"application/json"
+
+},
+
+body:JSON.stringify({
+
+inputs:prompt
+
+})
+
+});
+
+
+if(!response.ok){
+
+let errorText = await response.text();
+
+throw new Error(errorText);
+
+}
+
+
+let blob = await response.blob();
+
+
+let url = URL.createObjectURL(blob);
+
+
+let img=document.createElement("img");
+
+img.src=url;
+
+img.style.width="100%";
+
+img.style.borderRadius="20px";
+
+img.style.marginTop="10px";
+
+
+chat.appendChild(img);
+
+chat.scrollTop=chat.scrollHeight;
+
+
+}
+
+catch(error){
+
+addMessage(
+"حدث خطأ أثناء إنشاء الصورة: "+error.message,
+"ai"
+);
+
+console.error(error);
+
+}
+
+}
+</script>
+
+</body>
+
+</html>
